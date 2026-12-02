@@ -2277,10 +2277,17 @@
       "name": "Use quick learning",
       "help": "During the event, there are 10 quick skill learning sessions per day",
       "do_not_use": "Not used",
+      "auto": "Auto (any free slot)",
       "slot_1": "Used in position 1",
       "slot_2": "Used in position 2",
       "slot_3": "Used in position 3",
       "slot_4": "Used in position 4"
+    },
+    "RapidTrainingT4": {
+      "name": "Prefer T4 books for rapid training",
+      "help": "When enabled, T4 books are preferred while rapid training is active (overflow filter still applies)",
+      "True": "True",
+      "False": "False"
     },
     "SkillAutoSwitch": {
       "name": "Auto Switch Skill",
