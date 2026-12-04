@@ -862,7 +862,11 @@ Tactical:
     > first
   RapidTrainingSlot:
     value: do_not_use
-    option: [do_not_use, slot_1, slot_2, slot_3, slot_4]
+    option: [do_not_use, auto, slot_1, slot_2, slot_3, slot_4]
+  RapidTrainingT4:
+    type: checkbox
+    value: true
+    option: [true, false]
   SkillAutoSwitch:
     type: checkbox
     value: true

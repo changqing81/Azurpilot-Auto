@@ -231,6 +231,8 @@ class RewardTacticalClass(Dock):
     books: SelectedGrids
     tactical_finish = []
     dock_select_index = 0
+    # 战术学院左侧的 4 个技能槽位，对应界面上的 4 个快速学习按钮
+    RAPID_TRAINING_SLOT_COUNT = 4
 
     def _tactical_books_get(self, skip_first_screenshot=True):
         """
@@ -429,9 +431,13 @@ class RewardTacticalClass(Dock):
             # 应用经验溢出过滤，会修改 self.books
             self._tactical_books_filter_exp()
 
-            # 应用配置过滤器，不修改 self.books
-            BOOK_FILTER.load(self.config.Tactical_TacticalFilter)
-            books = BOOK_FILTER.apply(self.books.grids)
+            # 使用快速学习时优先 T4 教材（作用在已过滤溢出的列表上）
+            books = self._tactical_books_filter_rapid(self.books)
+
+            if books is None:
+                # 应用配置过滤器，不修改 self.books
+                BOOK_FILTER.load(self.config.Tactical_TacticalFilter)
+                books = BOOK_FILTER.apply(self.books.grids)
             logger.attr('教材排序', ' > '.join([str(book) for book in books]))
 
             # 如果有可用教材则选择，否则检测是否因为技能已满级
@@ -472,27 +478,64 @@ class RewardTacticalClass(Dock):
         Returns:
             bool: 是否处理了急速训练
         """
-        slot = self.config.Tactical_RapidTrainingSlot
-        if slot == 'slot_1':
-            slot = 0
-        elif slot == 'slot_2':
-            slot = 1
-        elif slot == 'slot_3':
-            slot = 2
-        elif slot == 'slot_4':
-            slot = 3
-        else:
-            # do_not_use
+        slots = self._rapid_training_slot_indexes()
+        if not slots:
             return False
 
-        offset = (slot * 220 - 20, -20, slot * 220 + 20, 20)
-        if self.appear(RAPID_TRAINING, offset=offset, interval=1):
-            self.device.click(RAPID_TRAINING)
-            # 清除间隔计时器以便快速进入教材选择
-            self.interval_clear(TACTICAL_CLASS_START, interval=2)
-            return True
+        for slot in slots:
+            offset = (slot * 220 - 20, -20, slot * 220 + 20, 20)
+            # interval=2：点完一记后留给确认弹窗 2 秒，避免同一门课连点两次
+            if self.appear(RAPID_TRAINING, offset=offset, interval=2):
+                logger.info(f'[战术-快速学习] 使用第 {slot + 1} 号位的快速学习')
+                self.device.click(RAPID_TRAINING)
+                # 清除间隔计时器以便快速进入教材选择
+                self.interval_clear(TACTICAL_CLASS_START, interval=2)
+                return True
 
         return False
+
+    def _rapid_training_enabled(self):
+        """是否配置了使用快速学习（任意档位或自动）。"""
+        return self.config.Tactical_RapidTrainingSlot != 'do_not_use'
+
+    def _rapid_training_slot_indexes(self):
+        """
+        返回需要检测快速学习按钮的位置索引。
+
+        `auto` 会依次检查全部 4 个位置，其余档位只检查指定位置。
+        """
+        slot = self.config.Tactical_RapidTrainingSlot
+        if slot == 'auto':
+            return list(range(self.RAPID_TRAINING_SLOT_COUNT))
+        if slot in ('slot_1', 'slot_2', 'slot_3', 'slot_4'):
+            return [int(slot[-1]) - 1]
+        # do_not_use
+        return []
+
+    def _tactical_books_filter_rapid(self, books):
+        """
+        使用快速学习时优先挑选 T4 教材。
+
+        仅在 T4 教材可用时生效，且作用在已过滤过溢出的教材列表上，
+        因此不会因为优先 T4 而造成经验溢出。
+
+        Args:
+            books (SelectedGrids): 已应用溢出过滤的教材列表
+
+        Returns:
+            list: 可用的 T4 教材列表，未启用或没有 T4 教材时返回 None
+        """
+        if not self._rapid_training_enabled():
+            return None
+        if not getattr(self.config, 'Tactical_RapidTrainingT4', False):
+            return None
+
+        BOOK_FILTER.load('SameT4 > BlueT4 > YellowT4 > RedT4')
+        books_t4 = BOOK_FILTER.apply(books.grids)
+        if books_t4:
+            logger.info('[战术-快速学习] 优先使用 T4 教材')
+            return books_t4
+        return None
 
     def _tactical_get_finish(self):
         """获取战术学院的完成时间。"""
