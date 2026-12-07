@@ -985,7 +985,7 @@ def get_task_config(name: str, task: str) -> dict:
 
                 current = str(current)  # datetime 等类型转字符串，与老 UI 显示一致
             option_list = [
-                {"label": str(arg_i18n.get(opt) or opt), "value": opt}
+                {"label": str(arg_i18n.get(str(opt)) or opt), "value": opt}
                 for opt in (arg.get("option") or [])
             ]
             # task_priority 类型的参数没有 option 字段（老 UI 从 args.json 的
