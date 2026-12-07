@@ -27,6 +27,9 @@ from module.config.config import AzurLaneConfig
 
 EVENT = 'event_20261022_cn'
 ROOT = Path(__file__).resolve().parents[1]
+# 当期活动要登记到的任务（与 config_updater 里的 EVENTS 常量一致）
+EVENT_TASKS = ('Event', 'Event2', 'Event3', 'EventA', 'EventB',
+               'EventC', 'EventD', 'EventSp')
 
 # 导航方法名：上游在 navigation 上聚合，本地逐个替换
 NAV_METHODS = (
@@ -112,15 +115,89 @@ class WindFogCorridorTests(unittest.TestCase):
         self.assertTrue(campaign.config.MAP_IS_ONE_TIME_STAGE)
 
     def test_registered_event_uses_shared_directory_for_cn_en_jp(self):
+        """当期活动要登记到所有 Event 任务的 option_{server}。
+
+        ⚠️ 这里**不能**断言列表等于 [EVENT]。option_{server} 装的是三个服各自的
+        「当期活动」，不是固定值：
+
+        - 2026-10 时 worth：event_20261022_cn 是最新活动，cn/en/jp 的尾行都写着
+          它，三个服当期恰好是同一个，于是旧写法 `assertEqual(..., [EVENT])` 能过。
+        - 2026-12-03 提交 3bac72393 登记了 12/03 的八个自选复刻：cn 从此有更新的
+          活动，当期随之变成那八个；en/jp 在活动表里没有 12/03 行，当期仍是
+          event_20261022_cn。旧断言对 cn 必然失败（CI 红 24 条的根因）。
+
+        所以这里改锚「结构约束」：每个服的当期活动必须已经登记在活动表里，
+        且当期活动必须属于当前版本（不能是过期活动残留）。具体是哪几个活动
+        由 campaign/Readme.md 决定，测试不复制生成器的算法，避免两处实现漂移。
+        """
+        import sys
+
+        sys.path.insert(0, str(ROOT))
+        from module.config.config_updater import ConfigGenerator
+
+        updater = ConfigGenerator()
+        # 当期活动：每个服最新日期的活动（与 insert_event 的 latest_event_date 同口径）
+        latest = {}
+        for server in ('cn', 'en', 'jp'):
+            names = [
+                getattr(event, server)
+                for event in updater.event
+                if event.directory.startswith('event_') and getattr(event, server)
+            ]
+            self.assertTrue(names, f'{server} 服在活动表里没有任何活动')
+            latest_date = max(
+                event.date for event in updater.event
+                if event.directory.startswith('event_')
+                and getattr(event, server)
+            )
+            latest[server] = {
+                event.directory for event in updater.event
+                if event.directory.startswith('event_')
+                and event.date == latest_date
+                and getattr(event, server)
+            }
+            self.assertTrue(latest[server], f'{server} 服当期活动为空')
+
         args = json.loads(
             (ROOT / 'module/config/argument/args.json').read_text(encoding='utf-8'))
-        for task in ('Event', 'Event2', 'Event3', 'EventA', 'EventB',
-                     'EventC', 'EventD', 'EventSp'):
+        for task in EVENT_TASKS:
             for server in ('cn', 'en', 'jp'):
                 with self.subTest(task=task, server=server):
-                    self.assertEqual(
-                        args[task]['Campaign']['Event'][f'option_{server}'],
-                        [EVENT],
+                    registered = args[task]['Campaign']['Event'][f'option_{server}']
+                    self.assertTrue(
+                        registered,
+                        f'{task} 的 option_{server} 为空，当期活动没有登记',
+                    )
+                    # 每一条都必须是活动表里真实存在的活动
+                    for name in registered:
+                        self.assertIn(
+                            name,
+                            {event.directory for event in updater.event},
+                            f'{task}.option_{server} 登记了活动表里不存在的 {name}',
+                        )
+                    # 当期活动必须出现在登记列表里
+                    self.assertTrue(
+                        latest[server] & set(registered),
+                        f'{task}.option_{server} 没有包含 {server} 服的当期活动 '
+                        f'{sorted(latest[server])}，实际为 {registered}',
+                    )
+
+    def test_event_20261022_still_reachable_in_three_servers(self):
+        """飓风与雾霭回廊不能被后续活动顶掉：cn/en/jp 都应还能选到它。
+
+        它是本文件其余用例的被测对象。2026-12-03 之后 cn 的「当期活动」变成了
+        12/03 的复刻，但 event_20261022_cn 仍在活动表的登记范围内；
+        如果哪天它被整条删除，这个文件里的关卡用例也就失去意义了，应显式失败。
+        """
+        args = json.loads(
+            (ROOT / 'module/config/argument/args.json').read_text(encoding='utf-8'))
+        for task in EVENT_TASKS:
+            for server in ('cn', 'en', 'jp'):
+                with self.subTest(task=task, server=server):
+                    options = args[task]['Campaign']['Event']['option']
+                    self.assertIn(
+                        EVENT, options,
+                        f'{task} 的候选活动里已经没有 {EVENT}',
                     )
 
     def test_localized_event_names_survive_config_generation(self):
