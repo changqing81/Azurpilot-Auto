@@ -214,10 +214,25 @@ class RecoveryTarget:
             exe = os.path.normcase(os.path.realpath(process.exe()))
         except (psutil.NoSuchProcess, psutil.AccessDenied) as exc:
             raise RecoveryBlocked(f'无法核对实例进程 {pid} 的身份，拒绝自动恢复') from exc
-        # 安装根目录 = 主程序所在目录的上一级
-        root = os.path.normcase(os.path.realpath(
-            os.path.dirname(os.path.dirname(self.identity[1]))))
-        if exe != os.path.normcase(self.identity[1]) and not exe.startswith(root + os.sep):
+        # 用安装根目录做白名单：<安装目录>/nx_main/主程序 与
+        # <安装目录>/nx_device/<版本>/shell/实例进程 只有根目录相同。
+        #
+        # ⚠️ 判断必须与宿主路径分隔符无关。这里不用 startswith(root + os.sep)：
+        # Linux CI 上被测路径是 Windows 风格（D:\...\MuMuNxMain.exe），
+        # os.path.dirname 不会按反斜杠切分，root 会退化成空串，
+        # 白名单直接失效、防护形同虚设（2026-12-08 CI 实测）。
+        # 改为按两种分隔符统一切分后比较路径分段。
+        def _parts(path):
+            normalized = path.replace('\\', '/').replace('\\\\', '/')
+            return [p for p in normalized.casefold().split('/') if p]
+
+        main_parts = _parts(self.identity[1])
+        exe_parts = _parts(exe)
+        # 安装根目录 = 主程序路径去掉最后两级（nx_main/主程序）
+        root_parts = main_parts[:-2]
+        if len(root_parts) < 2:
+            raise RecoveryBlocked('模拟器安装路径过短，无法核对进程身份，拒绝强制终止')
+        if exe_parts[:len(root_parts)] != root_parts:
             raise RecoveryBlocked(
                 f'进程 {pid} 的可执行文件不在模拟器安装目录内（{exe}），拒绝强制终止')
 

@@ -81,6 +81,37 @@ class ForceKillSafetyTests(unittest.TestCase):
         self.assertIn('不在模拟器安装目录内', str(ctx.exception))
         process.kill.assert_not_called()
 
+    def test_path_check_is_separator_agnostic(self):
+        """路径白名单判断必须与宿主分隔符无关。
+
+        2026-12-08 CI 实测：Linux runner 上被测路径是 Windows 风格
+        （D:\\...\\MuMuNxMain.exe），而 os.path.dirname 不按反斜杠切分，
+        安装根目录退化成空串，白名单直接失效——防护形同虚设。
+        这条用 Windows 风格路径在任意平台上都要求拒绝外部进程。
+        """
+        target = make_target()  # identity 里是 Windows 风格路径
+        target.platform._mumu12_instances.return_value = {
+            '1': {'is_process_started': True, 'pid': 24648}
+        }
+        process = fake_process(24648, FOREIGN_EXE)
+        with patch('psutil.Process', return_value=process):
+            with self.assertRaises(Exception) as ctx:
+                target.force_kill(lambda: None)
+        self.assertIn('不在模拟器安装目录内', str(ctx.exception))
+        process.kill.assert_not_called()
+
+    def test_sibling_emulator_directory_is_rejected(self):
+        """同盘不同安装目录的进程也必须拒绝，不能只比较盘符。"""
+        target = make_target()
+        target.platform._mumu12_instances.return_value = {
+            '1': {'is_process_started': True, 'pid': 24648}
+        }
+        process = fake_process(24648, r'D:\mumu模拟器\别的模拟器\nx_device\x.exe')
+        with patch('psutil.Process', return_value=process):
+            with self.assertRaises(Exception):
+                target.force_kill(lambda: None)
+        process.kill.assert_not_called()
+
     def test_process_already_gone_counts_as_success(self):
         """进程已经没了，目标状态（已停止）本身就达成了。"""
         target = make_target()
