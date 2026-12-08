@@ -234,7 +234,24 @@ class EmulatorRecovery:
                     checkpoint()
                     # 每个事务只执行一轮停启，平台内部重试不能绕过统一额度。
                     target.stop(checkpoint)
-                    if not target.wait_stopped(self.cancel, checkpoint):
+                    stopped = target.wait_stopped(self.cancel, checkpoint)
+                    if not stopped:
+                        # 正常关闭失败 = 模拟器死机。此时厂商 shutdown 命令发出去
+                        # 也没有响应，实例状态永远是「运行中」，不死心就只能一直
+                        # 卡在这一步——2026-12-07 凌晨连撞 5 次额度上限放弃自愈。
+                        # 这里按「本实例」的进程号补一刀，再确认一次；多开共享的
+                        # GUI 主程序绝不触碰（见 emulator_target.force_kill）。
+                        if self.option('EmulatorManagement', 'CrashForceKill', False):
+                            logger.warning('[模拟器恢复] 常规关闭未生效，判定为模拟器卡死')
+                            target.force_kill(checkpoint)
+                            # 进程终止后厂商状态查询也要一点时间才刷新
+                            stopped = target.wait_stopped(self.cancel, checkpoint, timeout=20)
+                        else:
+                            logger.warning(
+                                '[模拟器恢复] 常规关闭未生效；「卡死时强制结束模拟器进程」'
+                                '未开启，保持旧行为不再尝试'
+                            )
+                    if not stopped:
                         raise RecoveryBlocked('未能确认目标实例完全停止，拒绝启动第二个实例')
                     checkpoint()
                     target.start(checkpoint, self.cancel)

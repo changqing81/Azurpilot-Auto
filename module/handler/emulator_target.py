@@ -149,6 +149,88 @@ class RecoveryTarget:
                 return False
         return False
 
+    def _instance_pid(self):
+        """取厂商接口报告的**本实例**进程号；取不到返回 None。
+
+        MuMu12 的 MuMuManager info 里 pid 字段指向该实例的播放器进程
+        （实测是 MuMuNxDevice.exe），与承载全部实例窗口的 GUI 单例主程序
+        MuMuNxMain.exe 是两个进程。只有前者能按实例精确终止。
+
+        Returns:
+            int | None: 实例进程号。
+        """
+        kind = self.identity[0]
+        if kind != 'MuMuPlayer12':
+            return None
+        info = self.platform._mumu12_instances(self.instance.emulator.path)
+        if not isinstance(info, dict):
+            return None
+        entry = info.get(str(self.instance.MuMuPlayer12_id))
+        if not isinstance(entry, dict):
+            return None
+        pid = entry.get('pid')
+        return pid if isinstance(pid, int) and pid > 0 else None
+
+    def force_kill(self, checkpoint):
+        """停止命令无效时（模拟器死机），按实例进程号强制终止。
+
+        为什么需要：模拟器整个卡死时，MuMuManager 的 shutdown_player 命令
+        发出去也没有响应，实例 is_process_started 永远是 true，
+        wait_stopped() 必然超时，恢复流程永远走不到 start()——2026-12-07
+        凌晨就是这样连撞 5 次额度上限、脚本放弃自愈。
+
+        为什么安全：只终止厂商接口报告的本实例 pid，不碰 MuMuNxMain.exe
+        这类多开共享的 GUI 单例主程序。多开时其它实例的窗口不受影响。
+        终止前还要再核对一次进程确实存在，避免 PID 重用误杀。
+
+        Args:
+            checkpoint: 取消检查回调，用户点停止时立刻放弃。
+
+        Returns:
+            bool: 是否确认执行了终止动作。
+        """
+        pid = self._instance_pid()
+        if pid is None:
+            logger.warning('[模拟器恢复] 厂商接口未给出本实例进程号，无法按实例强制终止')
+            return False
+
+        import psutil
+        try:
+            process = psutil.Process(pid)
+        except psutil.NoSuchProcess:
+            # 进程已经没了，目标状态（已停止）本来就是达成的
+            logger.info(f'[模拟器恢复] 实例进程 {pid} 已消失，无需强制终止')
+            return True
+        except psutil.AccessDenied as exc:
+            raise RecoveryBlocked(f'无权限访问实例进程 {pid}，拒绝自动恢复') from exc
+
+        # PID 重用防护：进程存在不代表还是那个实例，核对可执行文件路径。
+        #
+        # 注意不能拿主程序所在目录做白名单：MuMu12 的实例播放器是
+        # <安装目录>/nx_device/<版本>/shell/MuMuNxDevice.exe，而主程序在
+        # <安装目录>/nx_main/MuMuNxMain.exe —— 两者只有安装根目录相同。
+        # 实测（2026-12-08）info 返回的 pid 指向前者，按 nx_main 判断会永远拒绝。
+        try:
+            exe = os.path.normcase(os.path.realpath(process.exe()))
+        except (psutil.NoSuchProcess, psutil.AccessDenied) as exc:
+            raise RecoveryBlocked(f'无法核对实例进程 {pid} 的身份，拒绝自动恢复') from exc
+        # 安装根目录 = 主程序所在目录的上一级
+        root = os.path.normcase(os.path.realpath(
+            os.path.dirname(os.path.dirname(self.identity[1]))))
+        if exe != os.path.normcase(self.identity[1]) and not exe.startswith(root + os.sep):
+            raise RecoveryBlocked(
+                f'进程 {pid} 的可执行文件不在模拟器安装目录内（{exe}），拒绝强制终止')
+
+        checkpoint()
+        logger.warning(f'[模拟器恢复] 实例卡死，按实例进程号强制终止: pid={pid}')
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            return True
+        except psutil.AccessDenied as exc:
+            raise RecoveryBlocked(f'无权限终止实例进程 {pid}，请手动关闭模拟器') from exc
+        return True
+
     def _launch_command(self):
         """按平台拼出实例启动命令，参数与旧版 _emulator_start 保持一致。"""
         kind, _, name = self.identity

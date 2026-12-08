@@ -163,7 +163,8 @@
       "CrashConfirmSeconds": 60,
       "CrashCooldownSeconds": 600,
       "CrashMaxRestarts": 3,
-      "CrashRestartWindowHours": 6
+      "CrashRestartWindowHours": 6,
+      "CrashForceKill": false
     },
     "EmulatorOptimization": {
       "CloseEmulatorDuringLongWait": true,

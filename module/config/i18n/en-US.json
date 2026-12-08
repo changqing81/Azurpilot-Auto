@@ -7161,6 +7161,12 @@
     "CrashRestartWindowHours": {
       "name": "Restart counting window (hours)",
       "help": "Time window used to count restarts. Once the maximum number of restarts is reached within the window, automatic recovery stops. Default 6 hours."
+    },
+    "CrashForceKill": {
+      "name": "Force-kill emulator process when frozen",
+      "help": "When the emulator is completely frozen, shutdown commands get no response and recovery stalls at \"confirm stopped\", eventually exhausting the restart quota. When enabled, a failed graceful shutdown falls back to force-killing this instance's own process before restarting. Only the instance process is terminated; the shared GUI main process used by multi-instance setups is never touched, so other instances are unaffected. Disabled by default.",
+      "True": "Enabled",
+      "False": "Off"
     }
   },
   "EmulatorOptimization": {

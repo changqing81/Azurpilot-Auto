@@ -2611,6 +2611,14 @@ EmulatorManagement:
   CrashRestartWindowHours:
     value: 6
     validate: [1, 48]
+  # 模拟器整个卡死时，厂商的 shutdown 命令发出去也没反应，实例状态永远
+  # 是「运行中」，恢复流程会一直卡在「确认已停止」这一步，走不到重新启动。
+  # 开启后改为按「本实例」的进程号强制结束再重启；多开共享的 GUI 主程序
+  # 绝不会被关闭，其它实例不受影响。默认关闭，需要时手动打开。
+  CrashForceKill:
+    type: checkbox
+    value: false
+    option: [true, false]
 # 模拟器"省资源"设置：长等待时关模拟器 + 任务前预热。
 # GUI 上在"模拟器设置"页显示为「优化设置」，与"模拟器设置 / 实例信息 /
 # 模拟器管理"平级（2026-11-05 从 Alas 任务的 Optimization 组整体搬出）。

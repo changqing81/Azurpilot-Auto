@@ -900,6 +900,14 @@
           1,
           48
         ]
+      },
+      "CrashForceKill": {
+        "type": "checkbox",
+        "value": false,
+        "option": [
+          true,
+          false
+        ]
       }
     },
     "EmulatorOptimization": {

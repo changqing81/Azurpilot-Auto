@@ -1218,6 +1218,7 @@ class GeneratedConfig:
     EmulatorManagement_CrashCooldownSeconds = 600
     EmulatorManagement_CrashMaxRestarts = 3
     EmulatorManagement_CrashRestartWindowHours = 6
+    EmulatorManagement_CrashForceKill = False  # True, False
 
     # 配置组 `EmulatorOptimization`
     EmulatorOptimization_CloseEmulatorDuringLongWait = True  # True, False
