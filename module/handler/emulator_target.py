@@ -211,19 +211,32 @@ class RecoveryTarget:
         # <安装目录>/nx_main/MuMuNxMain.exe —— 两者只有安装根目录相同。
         # 实测（2026-12-08）info 返回的 pid 指向前者，按 nx_main 判断会永远拒绝。
         try:
-            exe = os.path.normcase(os.path.realpath(process.exe()))
+            # 同样不无条件 realpath：测试/跨平台场景下路径未必真实存在，
+            # 让 realpath 拼上当前工作目录只会让后面的分段比较失真。
+            raw_exe = process.exe()
+            exe = os.path.normcase(
+                os.path.realpath(raw_exe) if os.path.exists(raw_exe) else raw_exe)
         except (psutil.NoSuchProcess, psutil.AccessDenied) as exc:
             raise RecoveryBlocked(f'无法核对实例进程 {pid} 的身份，拒绝自动恢复') from exc
         # 用安装根目录做白名单：<安装目录>/nx_main/主程序 与
         # <安装目录>/nx_device/<版本>/shell/实例进程 只有根目录相同。
         #
-        # ⚠️ 判断必须与宿主路径分隔符无关。这里不用 startswith(root + os.sep)：
-        # Linux CI 上被测路径是 Windows 风格（D:\...\MuMuNxMain.exe），
-        # os.path.dirname 不会按反斜杠切分，root 会退化成空串，
-        # 白名单直接失效、防护形同虚设（2026-12-08 CI 实测）。
+        # ⚠️ 判断必须与宿主路径分隔符无关。不用 startswith(root + os.sep)：
+        # Linux CI 上被测路径是 Windows 风格，os.path.dirname 不按反斜杠切分，
+        # root 会退化成空串、防护形同虚设（2026-12-08 CI 实测）。
         # 改为按两种分隔符统一切分后比较路径分段。
         def _parts(path):
-            normalized = path.replace('\\', '/').replace('\\\\', '/')
+            # realpath 只在路径确实存在时才有意义。Linux 上遇到 Windows 风格
+            # 路径时 os.path.realpath 会当成相对路径、拼上当前工作目录，
+            # 分段结果首段直接变成 runner 的工作目录名，判断必然失败
+            # （2026-12-08 CI 实测）。取不到就退回原字符串。
+            resolved = path
+            try:
+                if os.path.exists(path):
+                    resolved = os.path.realpath(path)
+            except (OSError, ValueError):
+                resolved = path
+            normalized = resolved.replace('\\', '/').replace('\\\\', '/')
             return [p for p in normalized.casefold().split('/') if p]
 
         main_parts = _parts(self.identity[1])
