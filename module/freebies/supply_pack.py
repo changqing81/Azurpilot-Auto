@@ -22,17 +22,29 @@ class SupplyPack(CampaignStatus):
     # 进入补给包后，等列表渲染稳定的最长时间（秒）。
     # 列表本身是静态的，等不到目标只是「当前屏没有」，不是加载慢。
     SUPPLY_PACK_SETTLE_TIMEOUT = 3
-    # 单方向最多滑动次数（列表里礼包再多也不会超过这个数）
-    SUPPLY_PACK_SCROLL_TIMES = 8
+    # 最多翻页次数。免费礼包即便被活动礼包挤到后面，也不会超过这个距离；
+    # 更重要的是别把点击记录刷满——swipe 也计入点击洪水统计，连续 12 次
+    # 同名的 SWIPE 会被判成死循环（2026-12-08 凌晨就是这样中断整轮任务的）。
+    SUPPLY_PACK_SCROLL_TIMES = 6
+    # 单次滑动距离（像素）。原来一次 400px，0.5s 内滑这么远会甩出惯性，
+    # 列表一跑就是好几袋礼包，容易把目标直接甩过屏幕。按用户手动操作的习惯
+    # 「每一下挪一点、停下看清」，逐步靠近更稳。
+    SUPPLY_PACK_SCROLL_DISTANCE = 260
+    # 滑动后等列表停稳的时间。给惯性滚动和渲染留出余量，否则拿到的还是
+    # 滚动途中的帧，判断结果不可靠。
+    SUPPLY_PACK_SCROLL_SETTLE = (0.35, 0.55)
     # 滑动区域，与原来一致
     SUPPLY_PACK_SCROLL_BOX = (230, 200, 1060, 600)
     # 判定「画面还在变化」的平均像素差阈值；低于它说明已经滑到头
     SUPPLY_PACK_SCROLL_EPS = 1.0
+    # 连续多少次「滑动后画面没变化」才认定到列表末端。
+    # 单次没变化可能只是惯性没起来/渲染没跟上，一次就下结论容易误判。
+    SUPPLY_PACK_STUCK_LIMIT = 2
 
     def supply_pack_find(self, supply_pack, skip_first_screenshot=True):
         """在补给包列表中查找指定补给包。
 
-        顺序：先看当前屏 → 把列表推回开头 → 从开头往右找。
+        顺序：先看当前屏 → 往右逐步翻页找（手指左移 -x）。
 
         Args:
             supply_pack (Button): 目标补给包按钮。
@@ -52,23 +64,23 @@ class SupplyPack(CampaignStatus):
         if self.supply_pack_settle(supply_pack, skip_first_screenshot=skip_first_screenshot):
             return True
 
-        # 阶段二：当前屏确实没有，先把列表推回开头。
-        # 免费周礼包是列表里的第一个，能一屏放下时根本不用滑；但列表的滚动位置
-        # 会被游戏记住（上次滑到中途，下次进来还停在那儿），这时它就在屏幕左侧外，
-        # 只往一个方向滑是永远找不到的。手指右移（+x）才是「看左边」。
+        # 阶段二：往右逐步翻页。
+        # 列表进页面时本来就停在最左边（显示第一个礼包），所以**不需要**先往
+        # 反方向推回开头——2026-12-08 凌晨的写法先滑 8 次 (+x)，对已经在最左的
+        # 列表毫无作用，白白占满点击记录，接着 -x 滑到第 11 次就触发
+        # GameTooManyClickError，任务直接中断。
+        #
+        # 免费周礼包平时就在第一位，此时上面已经返回；只有游戏在活动中新上架
+        # 一堆礼包、把它挤到屏幕右侧外时才需要翻页，方向就是手指左移 (-x)。
+        stuck = 0
         for _ in range(self.SUPPLY_PACK_SCROLL_TIMES):
-            found, moved = self.supply_pack_scroll(supply_pack, (400, 0))
+            found, moved = self.supply_pack_scroll(supply_pack, (-self.SUPPLY_PACK_SCROLL_DISTANCE, 0))
             if found:
                 return True
-            if not moved:
-                break
-
-        # 阶段三：从开头往右找（礼包多时免费礼包在屏幕右侧外，手指左移 -x）。
-        for _ in range(self.SUPPLY_PACK_SCROLL_TIMES):
-            found, moved = self.supply_pack_scroll(supply_pack, (-400, 0))
-            if found:
-                return True
-            if not moved:
+            # 单次没变化可能只是惯性中途/渲染没跟上，连续几次都没变化才认定到头
+            stuck = 0 if moved else stuck + 1
+            if stuck >= self.SUPPLY_PACK_STUCK_LIMIT:
+                logger.info(f'[免费福利-补给] 连续 {stuck} 次滑动画面无变化，已到列表末端')
                 break
 
         logger.warning(f'[免费福利-补给] 滑动查找后仍未找到 {supply_pack}')
@@ -117,6 +129,9 @@ class SupplyPack(CampaignStatus):
         """
         before = crop(self.device.image, self.SUPPLY_PACK_SCROLL_BOX)
         self.device.swipe_vector(vector, box=self.SUPPLY_PACK_SCROLL_BOX)
+        # 等惯性停稳再截图。滑动距离大时列表会继续滑一段，立刻截图拿到的是
+        # 滚动途中的画面，既可能漏掉刚滑过的目标，也会把「还在动」误判成「到顶」。
+        self.device.sleep(self.SUPPLY_PACK_SCROLL_SETTLE)
         self.device.screenshot()
 
         if self.appear(supply_pack, offset=(0, -20, 400, 20)):
