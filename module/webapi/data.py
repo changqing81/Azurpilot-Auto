@@ -2166,8 +2166,35 @@ def get_oobe_state() -> dict:
         logger.warning(f"[webapi] OOBE 状态检查失败: {e}")
         return {"oobe_needed": False}
 
+def _is_single_run_tool(func: str | None) -> bool:
+    """func 是否为"单次工具任务"（老 UI page=tool 的那批：Daemon/EventStory/…）。
+
+    这类任务由 alas 的单个方法直接跑（alas.py:daemon/event_story/box_disassemble…），
+    不属于无限调度循环，ProcessManager 会把它交给 run_internal_tool 只跑这一件事
+    （process_manager.py:888-890）。总览页的"启动"传 func=None，落到 get_config_mod()
+    = "alas"，起的是整套调度器——两者语义完全不同，别混用。
+    """
+    if not func:
+        return False
+    try:
+        from module.submodule.utils import get_available_func
+
+        return func in get_available_func()
+    except Exception:  # noqa: BLE001 —— 取不到清单时按"不是工具"处理，保持旧行为
+        return False
+
+
 def start_scheduler(name: str, func: str | None = None) -> dict:
-    """调度器启动（总览页"启动"按钮）。func=None 用配置默认入口。"""
+    """调度器/工具启动。
+
+    func=None：总览页"启动"，拉起整套调度循环（旧行为，不变）。
+    func=<工具任务>：工具页"启动"，只跑这一个任务——老 UI 走
+    app_overview.py:536 的 `self.alas.start(task)`，等价于 ProcessManager.start(task)。
+
+    工具页的坑（长卿 2026-12-07：「点启动调度器就直接启动了之前的调度器，
+    工具根本没有启动」）：新 UI 只 POST 空 body，func=None → 拉起 alas 调度循环，
+    半自动点击被全自动接管。这里补上工具任务的启动语义。
+    """
     from module.webui.process_manager import ProcessManager
     from module.webui.app_dependencies import State
 
@@ -2177,6 +2204,15 @@ def start_scheduler(name: str, func: str | None = None) -> dict:
             pm = ProcessManager(config_name=name)
             ProcessManager._processes[name] = pm
         if pm.alive:
+            # worker 存活时 ProcessManager.start() 是 no-op（既不换任务也不报错，
+            # process_manager.py:158），静默返回 success 会让用户以为切过去了，
+            # 实际跑的还是原来的调度器——这正是「点了没反应、工具没启动」的观感。
+            # 明确告诉用户当前是谁占着设备，并提示先停止。
+            if _is_single_run_tool(func):
+                return {
+                    "success": False,
+                    "error": "已有任务在运行（可能是自动调度），请先停止再启动该工具",
+                }
             return {"success": False, "error": "调度器已在运行"}
         pm.start(func)
         if not pm.alive:
@@ -2207,14 +2243,20 @@ def start_scheduler(name: str, func: str | None = None) -> dict:
 
 
 def stop_scheduler(name: str) -> dict:
-    """调度器停止（总览页"停止"按钮）。"""
+    """调度器停止（总览页/工具页"停止"按钮）。
+
+    与老 UI 一致走 stop_by_user：它除了终止 worker，还会执行用户配置的收尾
+    动作（关游戏/关模拟器）。老 UI 的停止按钮是 self.alas.stop_by_user
+    （app_overview.py:291/534），新 UI 之前用的 pm.stop() 会跳过收尾，
+    用户点停止后游戏还开着，行为与老 UI 不一致。
+    """
     from module.webui.process_manager import ProcessManager
 
     try:
         pm = ProcessManager._processes.get(name)
         if pm is None:
             return {"success": True, "alive": False}
-        stopped = pm.stop()
+        stopped = pm.stop_by_user()
         return {"success": bool(stopped), "alive": bool(pm.alive)}
     except Exception as e:  # noqa: BLE001
         logger.error(f"[webapi] 调度器停止失败({name}): {e}")

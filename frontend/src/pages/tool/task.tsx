@@ -24,7 +24,7 @@
 // 日志复用总览页的增量拉取，调度器走现成的 /newapi/scheduler/*。
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { apiGet, instSeg } from '../../api/client'
+import { apiGet, apiPost, instSeg } from '../../api/client'
 import { Shell } from '../../components/Shell'
 import { putText } from '../../lib/pywebio'
 import { ConfigGroups, type Group } from '../config/groups'
@@ -93,13 +93,25 @@ export function TaskToolPage() {
     return () => { mounted = false; clearInterval(t) }
   }, [name])
 
-  // 启停：与总览页同一条链路（POST /newapi/scheduler/{name}/{start|stop}）
+  // 启停：POST /newapi/scheduler/{name}/{start|stop}
+  //
+  // ⚠️ 启动时必须把**任务名**作为 func 传给后端。
+  // 老 UI 工具页走的是 alas_daemon_overview，按钮回调是
+  // `self.alas.start(task)`（app_overview.py:536）—— 把「Daemon / EventStory /
+  // BoxDisassemble…」当 func 交给 ProcessManager，子进程走 run_internal_tool
+  // 只跑这一个工具。新 UI 一开始只 POST 空 body，后端 func=None 就回落到
+  // `get_config_mod()` = "alas"，直接拉起整套调度器：点「半自动点击」启动的
+  // 是全自动调度，半自动瞬间被接管、根本没进入守护循环。
   const toggleScheduler = async () => {
     setBusy(true)
+    setError('')
     try {
-      await fetch(`/newapi/scheduler/${instSeg(name)}/${alive ? 'stop' : 'start'}`, {
-        method: 'POST',
-      })
+      const r = alive
+        ? await apiPost<{ success?: boolean; error?: string }>(`/newapi/scheduler/${instSeg(name)}/stop`)
+        : await apiPost<{ success?: boolean; error?: string }>(`/newapi/scheduler/${instSeg(name)}/start`, { func: task })
+      // 后端拒绝（如已有调度器在跑、收尾动作未结束）时必须说出来：
+      // 它返回的是 200 + success:false，不打字用户会以为点了没反应。
+      if (r && r.success === false && r.error) setError(r.error)
       // 立刻读回状态：不要等 15s 轮询，否则按钮像没反应
       const next = await apiGet<OverviewResp>('/newapi/overview/' + instSeg(name)).catch(() => null)
       if (next) setAlive(!!next.alive)
