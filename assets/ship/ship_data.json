@@ -57213,7 +57213,7 @@
       "en": "Glowworm (Retrofit)",
       "jp": "グローウォーム改",
       "tw": "螢火蟲.改",
-      "kr": "萤火虫.改"
+      "kr": "글로우웜·改"
     },
     "english_name": "HMS Glowworm",
     "nationality": 2,
@@ -57287,7 +57287,7 @@
       "en": "Hardy (Retrofit)",
       "jp": "勇敢.改",
       "tw": "勇敢.改",
-      "kr": "勇敢.改"
+      "kr": "하디·改"
     },
     "english_name": "HMS Hardy",
     "nationality": 2,
@@ -181829,7 +181829,7 @@
       "en": "Molotov",
       "jp": "モロトフ",
       "tw": "莫洛托夫",
-      "kr": null
+      "kr": "몰로토프"
     },
     "english_name": "SN Molotov",
     "nationality": 7,
@@ -181903,7 +181903,7 @@
       "en": "Molotov",
       "jp": "モロトフ",
       "tw": "莫洛托夫",
-      "kr": null
+      "kr": "몰로토프"
     },
     "english_name": "SN Molotov",
     "nationality": 7,
@@ -181977,7 +181977,7 @@
       "en": "Molotov",
       "jp": "モロトフ",
       "tw": "莫洛托夫",
-      "kr": null
+      "kr": "몰로토프"
     },
     "english_name": "SN Molotov",
     "nationality": 7,
@@ -182051,7 +182051,7 @@
       "en": "Molotov",
       "jp": "モロトフ",
       "tw": "莫洛托夫",
-      "kr": null
+      "kr": "몰로토프"
     },
     "english_name": "SN Molotov",
     "nationality": 7,
@@ -186339,7 +186339,7 @@
       "en": "Sinop",
       "jp": "シノープ",
       "tw": "錫諾普",
-      "kr": null
+      "kr": "시노프"
     },
     "english_name": "SN Sinop",
     "nationality": 7,
@@ -186413,7 +186413,7 @@
       "en": "Sinop",
       "jp": "シノープ",
       "tw": "錫諾普",
-      "kr": null
+      "kr": "시노프"
     },
     "english_name": "SN Sinop",
     "nationality": 7,
@@ -186487,7 +186487,7 @@
       "en": "Sinop",
       "jp": "シノープ",
       "tw": "錫諾普",
-      "kr": null
+      "kr": "시노프"
     },
     "english_name": "SN Sinop",
     "nationality": 7,
@@ -186561,7 +186561,7 @@
       "en": "Sinop",
       "jp": "シノープ",
       "tw": "錫諾普",
-      "kr": null
+      "kr": "시노프"
     },
     "english_name": "SN Sinop",
     "nationality": 7,
@@ -186635,7 +186635,7 @@
       "en": "Imperatritsa Mariya",
       "jp": "インペラトリッツァ・マリーヤ",
       "tw": "瑪麗亞皇后",
-      "kr": null
+      "kr": "임페라트리차 마리야"
     },
     "english_name": "SN Empress Maria",
     "nationality": 7,
@@ -186709,7 +186709,7 @@
       "en": "Imperatritsa Mariya",
       "jp": "インペラトリッツァ・マリーヤ",
       "tw": "瑪麗亞皇后",
-      "kr": null
+      "kr": "임페라트리차 마리야"
     },
     "english_name": "SN Empress Maria",
     "nationality": 7,
@@ -186783,7 +186783,7 @@
       "en": "Imperatritsa Mariya",
       "jp": "インペラトリッツァ・マリーヤ",
       "tw": "瑪麗亞皇后",
-      "kr": null
+      "kr": "임페라트리차 마리야"
     },
     "english_name": "SN Empress Maria",
     "nationality": 7,
@@ -186857,7 +186857,7 @@
       "en": "Imperatritsa Mariya",
       "jp": "インペラトリッツァ・マリーヤ",
       "tw": "瑪麗亞皇后",
-      "kr": null
+      "kr": "임페라트리차 마리야"
     },
     "english_name": "SN Empress Maria",
     "nationality": 7,
@@ -247492,7 +247492,7 @@
       "tw": null,
       "kr": "케르생·META"
     },
-    "english_name": "Soobrazitelny.META",
+    "english_name": "Kersaint·META",
     "nationality": 97,
     "nation_name": "META",
     "type": 1,
@@ -247566,7 +247566,7 @@
       "tw": null,
       "kr": "케르생·META"
     },
-    "english_name": "Soobrazitelny.META",
+    "english_name": "Kersaint·META",
     "nationality": 97,
     "nation_name": "META",
     "type": 1,
@@ -247640,7 +247640,7 @@
       "tw": null,
       "kr": "케르생·META"
     },
-    "english_name": "Soobrazitelny.META",
+    "english_name": "Kersaint·META",
     "nationality": 97,
     "nation_name": "META",
     "type": 1,
@@ -247714,7 +247714,7 @@
       "tw": null,
       "kr": "케르생·META"
     },
-    "english_name": "Soobrazitelny.META",
+    "english_name": "Kersaint·META",
     "nationality": 97,
     "nation_name": "META",
     "type": 1,
@@ -247778,6 +247778,302 @@
     ],
     "oil_at_start": 1,
     "oil_at_end": 10,
+    "max_level": 100
+  },
+  "9701151": {
+    "name": {
+      "cn": "可怖·META",
+      "en": "Le Terrible META",
+      "jp": "ル・テリブル(META)",
+      "tw": null,
+      "kr": null
+    },
+    "english_name": "Le Terrible.META",
+    "nationality": 97,
+    "nation_name": "META",
+    "type": 1,
+    "type_name": "驱逐",
+    "rarity": 5,
+    "rarity_name": "SSR",
+    "star": 3,
+    "star_max": 6,
+    "group_type": 970115,
+    "is_retrofit": false,
+    "retrofit_base_id": null,
+    "is_type2": false,
+    "type2_base_id": null,
+    "armor_type": 1,
+    "attrs": {
+      "durability": 380,
+      "cannon": 33,
+      "torpedo": 51,
+      "antiaircraft": 26,
+      "air": 0,
+      "reload": 73,
+      "armor": 0,
+      "hit": 52,
+      "dodge": 83,
+      "speed": 54,
+      "luck": 75,
+      "antisub": 48
+    },
+    "attrs_growth": {
+      "durability": 7704,
+      "cannon": 419,
+      "torpedo": 690,
+      "antiaircraft": 355,
+      "air": 0,
+      "reload": 507,
+      "armor": 0,
+      "hit": 706,
+      "dodge": 1096,
+      "speed": 0,
+      "luck": 0,
+      "antisub": 641
+    },
+    "equip_slots": [
+      [
+        1
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        10,
+        14
+      ],
+      [
+        10,
+        14
+      ]
+    ],
+    "oil_at_start": 1,
+    "oil_at_end": 11,
+    "max_level": 100
+  },
+  "9701152": {
+    "name": {
+      "cn": "可怖·META",
+      "en": "Le Terrible META",
+      "jp": "ル・テリブル(META)",
+      "tw": null,
+      "kr": null
+    },
+    "english_name": "Le Terrible.META",
+    "nationality": 97,
+    "nation_name": "META",
+    "type": 1,
+    "type_name": "驱逐",
+    "rarity": 5,
+    "rarity_name": "SSR",
+    "star": 4,
+    "star_max": 6,
+    "group_type": 970115,
+    "is_retrofit": false,
+    "retrofit_base_id": null,
+    "is_type2": false,
+    "type2_base_id": null,
+    "armor_type": 1,
+    "attrs": {
+      "durability": 473,
+      "cannon": 41,
+      "torpedo": 64,
+      "antiaircraft": 32,
+      "air": 0,
+      "reload": 73,
+      "armor": 0,
+      "hit": 52,
+      "dodge": 83,
+      "speed": 54,
+      "luck": 75,
+      "antisub": 60
+    },
+    "attrs_growth": {
+      "durability": 7704,
+      "cannon": 419,
+      "torpedo": 690,
+      "antiaircraft": 355,
+      "air": 0,
+      "reload": 507,
+      "armor": 0,
+      "hit": 706,
+      "dodge": 1096,
+      "speed": 0,
+      "luck": 0,
+      "antisub": 641
+    },
+    "equip_slots": [
+      [
+        1
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        10,
+        14
+      ],
+      [
+        10,
+        14
+      ]
+    ],
+    "oil_at_start": 1,
+    "oil_at_end": 11,
+    "max_level": 100
+  },
+  "9701153": {
+    "name": {
+      "cn": "可怖·META",
+      "en": "Le Terrible META",
+      "jp": "ル・テリブル(META)",
+      "tw": null,
+      "kr": null
+    },
+    "english_name": "Le Terrible.META",
+    "nationality": 97,
+    "nation_name": "META",
+    "type": 1,
+    "type_name": "驱逐",
+    "rarity": 5,
+    "rarity_name": "SSR",
+    "star": 5,
+    "star_max": 6,
+    "group_type": 970115,
+    "is_retrofit": false,
+    "retrofit_base_id": null,
+    "is_type2": false,
+    "type2_base_id": null,
+    "armor_type": 1,
+    "attrs": {
+      "durability": 658,
+      "cannon": 58,
+      "torpedo": 89,
+      "antiaircraft": 45,
+      "air": 0,
+      "reload": 73,
+      "armor": 0,
+      "hit": 52,
+      "dodge": 83,
+      "speed": 54,
+      "luck": 75,
+      "antisub": 84
+    },
+    "attrs_growth": {
+      "durability": 7704,
+      "cannon": 419,
+      "torpedo": 690,
+      "antiaircraft": 355,
+      "air": 0,
+      "reload": 507,
+      "armor": 0,
+      "hit": 706,
+      "dodge": 1096,
+      "speed": 0,
+      "luck": 0,
+      "antisub": 641
+    },
+    "equip_slots": [
+      [
+        1
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        10,
+        14
+      ],
+      [
+        10,
+        14
+      ]
+    ],
+    "oil_at_start": 1,
+    "oil_at_end": 11,
+    "max_level": 100
+  },
+  "9701154": {
+    "name": {
+      "cn": "可怖·META",
+      "en": "Le Terrible META",
+      "jp": "ル・テリブル(META)",
+      "tw": null,
+      "kr": null
+    },
+    "english_name": "Le Terrible.META",
+    "nationality": 97,
+    "nation_name": "META",
+    "type": 1,
+    "type_name": "驱逐",
+    "rarity": 5,
+    "rarity_name": "SSR",
+    "star": 6,
+    "star_max": 6,
+    "group_type": 970115,
+    "is_retrofit": false,
+    "retrofit_base_id": null,
+    "is_type2": false,
+    "type2_base_id": null,
+    "armor_type": 1,
+    "attrs": {
+      "durability": 936,
+      "cannon": 83,
+      "torpedo": 126,
+      "antiaircraft": 64,
+      "air": 0,
+      "reload": 73,
+      "armor": 0,
+      "hit": 52,
+      "dodge": 83,
+      "speed": 54,
+      "luck": 75,
+      "antisub": 119
+    },
+    "attrs_growth": {
+      "durability": 7704,
+      "cannon": 419,
+      "torpedo": 690,
+      "antiaircraft": 355,
+      "air": 0,
+      "reload": 507,
+      "armor": 0,
+      "hit": 706,
+      "dodge": 1096,
+      "speed": 0,
+      "luck": 0,
+      "antisub": 641
+    },
+    "equip_slots": [
+      [
+        1
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        10,
+        14
+      ],
+      [
+        10,
+        14
+      ]
+    ],
+    "oil_at_start": 1,
+    "oil_at_end": 11,
     "max_level": 100
   },
   "9702011": {
