@@ -2,6 +2,7 @@
 网格属性（敌人、资源、问号、盟友等）和雷达扫描检测。"""
 
 from module.base.utils import *
+from module.logger import logger
 from module.map_detection.grid import Grid, GridInfo, GridPredictor
 from module.map_detection.utils_assets import ASSETS
 from module.os.assets import *
@@ -216,7 +217,15 @@ class OSGridPredictor(GridPredictor):
         return False
 
     _os_template_enemy = {
-        'Akashi': TEMPLATE_SIREN_Akashi,
+        # 明石有多个外观模板（主模板 + A/B/C 备选），任一命中即识别为 Akashi。
+        # 主模板来自 wess09 的多帧版；A/B 为 wess09 实测补充的两种形态；
+        # C 为 Lme 上游最终采纳的单帧版，保留作兜底。
+        'Akashi': [
+            TEMPLATE_SIREN_Akashi,
+            TEMPLATE_SIREN_Akashi_A,
+            TEMPLATE_SIREN_Akashi_B,
+            TEMPLATE_SIREN_Akashi_C,
+        ],
         'ScanningDevice': TEMPLATE_ScanningDevice,
         'LoggingTower': TEMPLATE_LoggingTower,
         'ExplorationReward': TEMPLATE_ExplorationReward,
@@ -228,10 +237,22 @@ class OSGridPredictor(GridPredictor):
     }
 
     def predict_enemy_genre(self):
+        """预测大世界敌舰或特殊装置的类型（如明石、扫描装置、记录塔等）。
+
+        模板值支持单个 Template 或 Template 列表：列表时任一命中即返回，
+        用于明石这类外观多变、单一模板覆盖不全的对象。
+
+        Returns:
+            str | None: 识别出的类型名称；若未识别出则返回 None。
+        """
         image = rgb2gray(self.relative_crop((-0.5, -1, 0.5, 0), shape=(60, 60)))
         for name, template in self._os_template_enemy.items():
-            if template.match(image, similarity=0.9, direct_match=True):
-                return name
+            templates = template if isinstance(template, list) else [template]
+            for index, item in enumerate(templates):
+                if item.match(image, similarity=0.9, direct_match=True):
+                    if name == 'Akashi':
+                        logger.attr('Akashi模板', ('主', 'A', 'B', 'C')[index])
+                    return name
 
         image = rgb2gray(self.relative_crop((-0.5, -2, 0.5, -1), shape=(60, 60)))
         for name, template in self._os_template_enemy_upper.items():
