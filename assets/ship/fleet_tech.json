@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "source_commit": "78e1ec9d9ed8683b31bd6289c3541201063846f8",
-  "updated_at": "2026-11-24",
+  "source_commit": "e5ede37e2b33b69d311c3dc5e07d98eb3b285054",
+  "updated_at": "2026-12-12",
   "ships": [
     {
       "group_type": 10000,
@@ -19985,6 +19985,32 @@
           21
         ],
         "add_get_attr": 1,
+        "add_get_value": 1,
+        "add_level_shiptype": [
+          1,
+          20,
+          21
+        ],
+        "add_level_attr": 2,
+        "add_level_value": 1
+      }
+    },
+    {
+      "group_type": 970115,
+      "code": 30068,
+      "handbook_type": 3,
+      "blueprint": false,
+      "technology": {
+        "pt_get": 13,
+        "pt_upgrage": 26,
+        "pt_level": 19,
+        "max_star": 6,
+        "add_get_shiptype": [
+          1,
+          20,
+          21
+        ],
+        "add_get_attr": 9,
         "add_get_value": 1,
         "add_level_shiptype": [
           1,
