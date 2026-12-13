@@ -217,13 +217,12 @@ class OSGridPredictor(GridPredictor):
         return False
 
     _os_template_enemy = {
-        # 明石有多个外观模板（主模板 + A/B/C 备选），任一命中即识别为 Akashi。
-        # 主模板来自 wess09 的多帧版；A/B 为 wess09 实测补充的两种形态；
-        # C 为 Lme 上游最终采纳的单帧版，保留作兜底。
+        # 明石外观多变，用多个模板兜底，任一命中即识别为 Akashi。
+        # 主模板（wess09 fa0bbe55 起）已是合并的多帧 GIF：帧 0-1 正面、帧 2-3 翻面，
+        # 原来的独立 A/B 模板已被并入主模板并从仓库删除，避免重复匹配。
+        # C 为 Lme 上游最终采纳的单帧版，保留作最后兜底。
         'Akashi': [
             TEMPLATE_SIREN_Akashi,
-            TEMPLATE_SIREN_Akashi_A,
-            TEMPLATE_SIREN_Akashi_B,
             TEMPLATE_SIREN_Akashi_C,
         ],
         'ScanningDevice': TEMPLATE_ScanningDevice,
@@ -236,22 +235,29 @@ class OSGridPredictor(GridPredictor):
         'LoggingTower': TEMPLATE_LoggingTowerUpper,
     }
 
+    # 明石的匹配阈值比其他装置低：明石在地图上会被舰队模型部分遮挡，
+    # 且存在多种待机姿态，0.9 在真实画面上经常判不出来（实测有帧仅 0.83~0.89）。
+    # 其余装置（扫描装置/记录塔等）外观固定，仍用 0.9 防止误判。
+    _os_similarity_akashi = 0.83
+
     def predict_enemy_genre(self):
         """预测大世界敌舰或特殊装置的类型（如明石、扫描装置、记录塔等）。
 
         模板值支持单个 Template 或 Template 列表：列表时任一命中即返回，
-        用于明石这类外观多变、单一模板覆盖不全的对象。
+        用于明石这类外观多变、单一模板覆盖不全的对象。明石使用更低的
+        相似度阈值（见 _os_similarity_akashi）。
 
         Returns:
             str | None: 识别出的类型名称；若未识别出则返回 None。
         """
         image = rgb2gray(self.relative_crop((-0.5, -1, 0.5, 0), shape=(60, 60)))
         for name, template in self._os_template_enemy.items():
+            similarity = self._os_similarity_akashi if name == 'Akashi' else 0.9
             templates = template if isinstance(template, list) else [template]
             for index, item in enumerate(templates):
-                if item.match(image, similarity=0.9, direct_match=True):
+                if item.match(image, similarity=similarity, direct_match=True):
                     if name == 'Akashi':
-                        logger.attr('Akashi模板', ('主', 'A', 'B', 'C')[index])
+                        logger.attr('Akashi模板', ('主', 'C')[index])
                     return name
 
         image = rgb2gray(self.relative_crop((-0.5, -2, 0.5, -1), shape=(60, 60)))
