@@ -19,7 +19,6 @@ from datetime import datetime, timedelta
 import cv2
 
 from module.base.timer import Timer
-from module.campaign.multiple_sorties import MultipleSorties
 from module.config.time_source import now as current_time
 from module.exception import CampaignEnd, GameStuckError, RequestHumanTakeover, ScriptEnd
 from module.handler.fast_forward import FastForwardHandler
@@ -35,7 +34,7 @@ from module.ui.assets import BACK_ARROW, DAILY_CHECK
 HANDOVER_CONFLICT_RETRY_MINUTES = 15
 
 
-class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement, FastForwardHandler):
+class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHandler):
     """地图操作处理器。
 
     封装战役地图中的所有基础操作，包括进入关卡、舰队切换、
@@ -364,20 +363,6 @@ class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement
                     self.handle_handover_conflict()
                     continue
 
-                # 连续作战：舰队准备页上的「连续作战」入口会把下一屏换成设置面板，
-                # 面板里选次数、核对油耗、点开始，全部复用同一个截图循环。
-                if self.__dict__.get('_multiple_sorties_requested', 0) and self.multiple_sorties_panel_appear():
-                    if self.handle_multiple_sorties_preparation():
-                        campaign_timer.reset()
-                        fleet_timer.reset()
-                    continue
-                # 面板里判定不可执行（油量不足 / 情绪不够）时，退回舰队准备页再抛，
-                # 避免在面板上抛异常把游戏停在半开的界面里。
-                if (self.__dict__.get('_multiple_sorties_requested', 0)
-                        and self.__dict__.get('_multiple_sorties_abort') is not None
-                        and self.appear(FLEET_PREPARATION, offset=(20, 50))):
-                    raise self._multiple_sorties_abort
-
                 # 地图准备
                 if map_timer.reached() and self.handle_map_mode_switch(mode):
                     prep_button = self.handle_map_preparation()
@@ -406,13 +391,7 @@ class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement
                         self.handle_auto_submarine_call_disable()
                         self.handle_auto_search_setting()
                         self.map_fleet_checked = True
-                    # 连续作战批次走面板入口，普通单场仍点「出击」。
-                    if self.__dict__.get('_multiple_sorties_requested', 0):
-                        if not self.appear(MULTIPLE_SORTIES_ENTER, offset=(20, 20)):
-                            raise ScriptEnd('[连续作战] 当前关卡没有连续作战入口')
-                        self.device.click(MULTIPLE_SORTIES_ENTER)
-                    else:
-                        self.device.click(FLEET_PREPARATION)
+                    self.device.click(FLEET_PREPARATION)
                     fleet_click += 1
                     fleet_timer.reset()
                     campaign_timer.reset()

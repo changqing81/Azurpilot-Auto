@@ -48,7 +48,7 @@ from module.base.timer import Timer
 from module.base.utils import crop
 from module.campaign.run import CampaignRun
 from module.config.time_source import now as current_time
-from module.exception import GameStuckError, ScriptEnd
+from module.exception import GameStuckError
 from module.handler.assets import NEW_SHIP_SKIP, POPUP_CONFIRM
 from module.handler.fast_forward import to_map_file_name
 from module.logger import logger
@@ -235,16 +235,10 @@ class OperationHandover(CampaignRun):
         if claimed:
             self.handover_enter()
 
-        # 检测该关卡是否支持作战委托。不支持也可能是「尚未解锁」：
-        # 游戏要求存在一次已完成的连续作战记录，先补一次再判一次
-        support = self.handover_check_support()
-        if support is not True:
-            if support is None:
-                self.handover_delay()
-                return
-            if not self.handover_unlock():
-                self.handover_delay()
-                return
+        # 检测该关卡是否支持作战委托
+        if not self.handover_check_support():
+            self.handover_delay()
+            return
 
         # 面板打开后就看不到顶栏的石油了，先把当前油量读出来备用
         oil = self.get_oil()
@@ -494,42 +488,6 @@ class OperationHandover(CampaignRun):
             logger.warning('[作战委托] 该关卡不支持作战委托')
             return False
         logger.warning('[作战委托] 未找到作战委托入口')
-        return False
-
-    def handover_unlock(self):
-        """补充完整连续作战记录；船坞满中断时清理后重做，并以入口状态确认解锁。
-
-        游戏要求关卡存在「已完成的连续作战记录」才允许开启作战委托。没有记录时
-        先跑一次单图连续作战把它补上；船坞在途中满了会被周回逻辑中断，此时记录
-        仍未写下去，清掉船坞后再跑一次。
-
-        Pages:
-            in: 关卡页
-            out: 关卡页
-        """
-        if self.campaign.config.MAP_IS_ONE_TIME_STAGE:
-            logger.warning('[作战委托] 一次性关卡不尝试补充连续作战记录')
-            return False
-        for attempt in range(2):
-            logger.info('[作战委托] 尚未解锁，先完成一次完整连续作战')
-            try:
-                self.campaign.run_multiple_sorties(
-                    1, oil_limit=self.config.OperationHandover_OilLimit)
-            except ScriptEnd as exc:
-                logger.warning(f'[作战委托] 连续作战未完成: {exc}')
-                self.handover_enter()
-                return False
-            self.handover_enter()
-            support = self.handover_check_support()
-            if support is True:
-                return True
-            if support is None:
-                return False
-            if not self.campaign.__dict__.get('_multiple_sorties_dock_interrupted', False):
-                return False
-            if attempt == 0:
-                logger.info('[作战委托] 船坞满中断了通关记录，已按周回策略清理，重新完成一次')
-        logger.warning('[作战委托] 清理后仍未解锁，停止本轮尝试，避免反复刷图')
         return False
 
     @staticmethod
