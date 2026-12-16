@@ -20,23 +20,15 @@ Restart:
 Main:
   Campaign:
     Event: campaign_main
-    MultipleSortiesCount:
-      display: display
 Main2:
   Campaign:
     Event: campaign_main
-    MultipleSortiesCount:
-      display: display
 Main3:
   Campaign:
     Event: campaign_main
-    MultipleSortiesCount:
-      display: display
 GemsFarming:
   Campaign:
     Mode: normal
-    MultipleSortiesCount:
-      display: display
     UseClearMode: true
     UseFleetLock: true
     Use2xBook: false
@@ -66,8 +58,6 @@ GemsFarming:
 GemsFarming2:
   Campaign:
     Mode: normal
-    MultipleSortiesCount:
-      display: display
     UseClearMode: true
     UseFleetLock: true
     Use2xBook: false
@@ -105,8 +95,6 @@ ThreeOilLowCost:
     # FailureInterval: 0
   Campaign:
     Mode: normal
-    MultipleSortiesCount:
-      display: display
     UseClearMode: true
     UseFleetLock: true
     Use2xBook: false
@@ -170,14 +158,10 @@ Ambush11:
 
 Event:
   Campaign:
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     AmbushEvade: true
 Event2:
   Campaign:
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     AmbushEvade: true
 EventA:
@@ -187,8 +171,6 @@ EventA:
     ServerUpdate: 00:00
   Campaign:
     Name: dynamic
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     Use2xBook: false
     AmbushEvade: true
@@ -205,8 +187,6 @@ EventB:
     ServerUpdate: 00:00
   Campaign:
     Name: dynamic
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     Use2xBook: false
     AmbushEvade: true
@@ -223,8 +203,6 @@ EventC:
     ServerUpdate: 00:00
   Campaign:
     Name: dynamic
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     Use2xBook: false
     AmbushEvade: true
@@ -241,8 +219,6 @@ EventD:
     ServerUpdate: 00:00
   Campaign:
     Name: dynamic
-    MultipleSortiesCount:
-      display: display
     Mode: normal
     Use2xBook: false
     AmbushEvade: true

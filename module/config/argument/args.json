@@ -1292,15 +1292,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -1775,15 +1766,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -2257,15 +2239,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -2866,15 +2839,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -3452,15 +3416,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -4040,15 +3995,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -4613,15 +4559,6 @@
         "value": false,
         "display": "hide"
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false,
@@ -5117,15 +5054,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -5618,15 +5546,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -6118,15 +6037,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -6637,15 +6547,6 @@
         "value": false,
         "display": "hide"
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false,
@@ -6941,15 +6842,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -7580,15 +7472,6 @@
         "value": false,
         "display": "hide"
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false,
@@ -7903,15 +7786,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": false,
-        "display": "hide"
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
         "display": "hide"
       },
       "ContinueAfterRestart": {
@@ -8664,15 +8538,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false,
@@ -9191,15 +9056,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -9678,15 +9534,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -10167,15 +10014,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -10655,15 +10493,6 @@
         "type": "checkbox",
         "value": true
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "display"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false
@@ -11132,15 +10961,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
       },
       "ContinueAfterRestart": {
         "type": "checkbox",
@@ -11619,15 +11439,6 @@
         "value": false,
         "display": "hide"
       },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
-        "display": "hide"
-      },
       "ContinueAfterRestart": {
         "type": "checkbox",
         "value": false,
@@ -11912,15 +11723,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": false,
-        "display": "hide"
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
         "display": "hide"
       },
       "ContinueAfterRestart": {
@@ -13216,15 +13018,6 @@
       "UseAutoSearch": {
         "type": "checkbox",
         "value": true,
-        "display": "hide"
-      },
-      "MultipleSortiesCount": {
-        "type": "input",
-        "value": 0,
-        "validate": [
-          0,
-          999
-        ],
         "display": "hide"
       },
       "ContinueAfterRestart": {
