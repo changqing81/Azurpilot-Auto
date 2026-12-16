@@ -940,6 +940,8 @@ def get_task_config(name: str, task: str) -> dict:
     import os as _os
 
     from module.config.config import AzurLaneConfig
+    import module.config.server as _server
+    from module.config.deep import deep_get_emulator
 
     arg_dir = _os.path.join(_os.path.dirname(__file__), "..", "config", "argument")
     try:
@@ -952,6 +954,12 @@ def get_task_config(name: str, task: str) -> dict:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[webapi] 任务配置读取失败({name}/{task}): {e}")
         return {"task": task, "groups": [], "error": str(e)}
+
+    # 活动列表按服务器过滤，与老 UI 的 _iter_group_arguments 同口径：
+    # option_{server} 是当前服务器的可选活动，option 是所有服务器的并集。
+    # 不过滤会把其它服务器的旧活动（如 20261022 飓风）摆进下拉框。
+    package_name = deep_get_emulator(config.data, "Emulator.PackageName", "cn")
+    server = _server.to_server(package_name if isinstance(package_name, str) else "cn")
 
     groups = []
     for group_name, group_body in task_def.items():
@@ -984,9 +992,26 @@ def get_task_config(name: str, task: str) -> dict:
                 from datetime import datetime as _dt
 
                 current = str(current)  # datetime 等类型转字符串，与老 UI 显示一致
+            options = arg.get("option") or []
+            available_events = arg.get(f"option_{server}")
+            if available_events is not None:
+                options = [opt for opt in options if opt in available_events]
+            if (
+                arg.get("type") == "select"
+                and isinstance(available_events, list)
+                and available_events
+            ):
+                options = available_events
+            widget_type = arg.get("type", "input")
+            if (
+                widget_type == "select"
+                and len(options) == 1
+                and options[0] in (arg.get("option_bold") or [])
+            ):
+                widget_type = "state"
             option_list = [
                 {"label": str(arg_i18n.get(str(opt)) or opt), "value": opt}
-                for opt in (arg.get("option") or [])
+                for opt in options
             ]
             # task_priority 类型的参数没有 option 字段（老 UI 从 args.json 的
             # 调度器任务表动态取），但前端画「中文任务名 + 英文代号」双列列表
@@ -997,7 +1022,7 @@ def get_task_config(name: str, task: str) -> dict:
                 "name": arg_name,
                 "title": str(arg_i18n.get("name") or arg_name),
                 "help": str(arg_i18n.get("help") or ""),
-                "type": arg.get("type", "input"),
+                "type": widget_type,
                 "value": current,
                 "option": option_list,
             }
