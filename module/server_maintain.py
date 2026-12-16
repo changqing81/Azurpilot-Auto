@@ -31,6 +31,150 @@ MAINTAIN_FAILED_RETRY_MINUTES = 30
 # server -> 本检查点的查询结果，进程内缓存，不落盘
 _check_cache = {}
 
+# 备用源：聚合接口在公告切换期间可能仍返回上一期已结束的维护公告
+# （2026-12-16 实测：16 日凌晨接口还报 12-10 10:00，Wiki 前一天 18:20 已
+# 发布 16 日公告），导致调度器以为没有下一次维护。国服公告以 Wiki 新闻
+# 公告页上的「YYYY年M月D日HH:MM港区改建」标题为准，只在聚合接口给出的
+# 维护已经过去时补查未来最近的一期。仅覆盖国服（cn）。
+MAINTAIN_WIKI_API = 'https://wiki.biligame.com/blhx/api.php'
+MAINTAIN_WIKI_PAGE = '新闻公告'
+MAINTAIN_WIKI_PATTERN = re.compile(
+    r'title="(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2}):(\d{2})港区改建"')
+MAINTAIN_WIKI_HEADERS = {
+    'User-Agent': (
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
+    ),
+    'Accept-Language': 'zh-CN,zh;q=0.9',
+}
+
+
+def parse_wiki_maintain_starts(html):
+    """从 Wiki 新闻公告页的 HTML 里解析国服维护开始时间（UTC+8 本地时间）。
+
+    Args:
+        html (str): Wiki 新闻公告页解析后的 HTML 文本。
+
+    Returns:
+        list[datetime.datetime]: 页面上所有「港区改建」公告开始时间（naive，
+            按国服本地时区 UTC+8 解释），按时间升序。
+    """
+    starts = []
+    for year, month, day, hour, minute in MAINTAIN_WIKI_PATTERN.findall(html or ''):
+        try:
+            starts.append(datetime(
+                int(year), int(month), int(day), int(hour), int(minute)))
+        except ValueError:
+            continue
+    return sorted(set(starts))
+
+
+def _fetch_wiki_maintain_starts():
+    """请求 Wiki 新闻公告页并解析出所有国服维护开始时间（本机 naive 时间）。
+
+    Returns:
+        tuple[list[datetime.datetime] | None, str]:
+            (维护开始时间列表，失败原因)。成功但页面上没有公告时列表为空、原因空串。
+    """
+    try:
+        response = requests.get(
+            MAINTAIN_WIKI_API,
+            params={
+                'action': 'parse',
+                'page': MAINTAIN_WIKI_PAGE,
+                'prop': 'text',
+                'format': 'json',
+                'formatversion': '2',
+            },
+            headers=MAINTAIN_WIKI_HEADERS,
+            timeout=10,
+        )
+        data = response.json()
+        text = (data.get('parse') or {}).get('text') or ''
+    except Exception as e:
+        logger.warning(f'[维护公告] Wiki 备用源查询失败: {e}')
+        return None, str(e)
+
+    starts = parse_wiki_maintain_starts(text)
+    converted_starts = []
+    for start in starts:
+        # 服务器本地时间 → 本机时间，与 _parse_maintain_start 的口径一致
+        converted = start.replace(
+            tzinfo=timezone(SERVER_TO_TIMEZONE['cn'])).astimezone().replace(tzinfo=None)
+        converted_starts.append(converted)
+    return converted_starts, ''
+
+
+def query_next_maintain_wiki(server, now=None):
+    """从碧蓝航线 Wiki 补查还没开始的下一次停服维护（仅国服）。
+
+    聚合接口（api-blhx-maintain）返回的是「最新一期」公告，不一定是最新
+    已发布的那一期；公告切换滞后期会把已结束的上一期当成「没有下一次维护」。
+    这里解析 Wiki 新闻公告页里的港区改建标题，只取晚于 now 的最近一期。
+    仅 server == 'cn' 可用（Wiki 新闻公告是国服的内容）。
+
+    Args:
+        server (str): 游戏服务器标识，cn / en / jp / tw。
+        now (datetime.datetime | None): 当前时间，缺省取 current_time()。
+
+    Returns:
+        tuple[datetime.datetime | None, str, bool]:
+            (下一次维护开始时间（本机时区），原因，有没有从 Wiki 拿到有效结果)。
+    """
+    if server != 'cn':
+        return None, 'Wiki 备用公告只覆盖国服', False
+    if now is None:
+        now = current_time()
+
+    starts, error = _fetch_wiki_maintain_starts()
+    if starts is None:
+        return None, f'Wiki 备用源查询失败: {error}', False
+
+    future = [start for start in starts if start > now]
+    if not future:
+        return None, 'Wiki 备用源没有查到还没开始的下一次维护', True
+
+    start = min(future)
+    reason = f'备用源（Wiki 新闻公告）下次维护 {start}'
+    logger.info(f'[维护公告] {reason}')
+    return start, reason, True
+
+
+def query_today_maintain_wiki(server, now=None):
+    """从碧蓝航线 Wiki 查今天有没有停服维护（仅国服）。
+
+    仅用于聚合接口返回的公告明显过期（开始时间早于今天）时，替换
+    「今天没有维护」的错误判断，让作战委托的「维护当天作战委托」也能
+    在公告切换滞后时正常工作。
+
+    Args:
+        server (str): 游戏服务器标识，cn / en / jp / tw。
+        now (datetime.datetime | None): 当前时间，缺省取 current_time()。
+
+    Returns:
+        tuple[datetime.datetime | None, str, bool]:
+            (今天的维护开始时间（可能已经开始），原因，有没有成功从 Wiki 查到结果)。
+    """
+    if server != 'cn':
+        return None, 'Wiki 备用公告只覆盖国服', False
+    if now is None:
+        now = current_time()
+
+    starts, error = _fetch_wiki_maintain_starts()
+    if starts is None:
+        return None, f'Wiki 备用源查询失败: {error}', False
+
+    today = [start for start in starts if start.date() == now.date()]
+    if not today:
+        return None, 'Wiki 备用源没有查到今天的维护公告', True
+
+    # 同一天有多期时优先还没开始的那期（与 query_maintain_today 的语义一致）
+    future = [start for start in today if start > now]
+    start = min(future) if future else min(today)
+    reason = f'备用源（Wiki 新闻公告）今天 {start} 停服维护'
+    logger.info(f'[维护公告] {reason}')
+    return start, reason, True
+
 
 def query_maintain_payload(server):
     """查询停服维护接口，取出指定游戏服务器的那一份公告。
@@ -148,7 +292,15 @@ def query_maintain_today(server):
     now = current_time()
     if start.date() != now.date():
         if start < now:
-            return None, f'{start} 已经过去', True
+            # 聚合接口在公告切换期会返回已结束的上一期。这里只查今天有没有
+            # 维护，公告不是今天的就说明接口数据过期：国服从 Wiki 新闻公告
+            # 页补查今天有没有维护，补不到按查询失败让调用方稍后重试。
+            fallback, fallback_reason, fallback_queried = query_today_maintain_wiki(server, now)
+            if fallback is not None:
+                return fallback, fallback_reason, True
+            if fallback_queried:
+                return None, f'{start} 已经过去（备用源也没有今天的维护）', True
+            return None, f'{start} 已经过去，备用源查询失败：{fallback_reason}', False
         return None, f'下次维护 {start}，不是今天', True
     if start <= now:
         return start, f'今天 {start} 的维护已经过去', True
@@ -180,8 +332,22 @@ def query_next_maintain(server):
     if start is None:
         return None, error, False
 
-    if start <= current_time():
-        return None, f'{start} 的维护已经开始', True
+    now = current_time()
+    if start <= now:
+        if start.date() >= now.date():
+            # 今天的维护已经开始：按原有语义「已经开始」，不必再找下一期
+            return None, f'{start} 的维护已经开始', True
+        # 聚合接口在公告切换期会返回已结束的上一期（2026-12-16 实测：当天
+        # 02:30 还报 12-10 10:00 的维护已经开始）。这不能当成「确实没有
+        # 下一次维护」：国服从 Wiki 新闻公告页补查未来最近的一期；补不到就
+        # 按查询失败处理，让检查点内继续重试，而不是直接睡过真正的维护。
+        fallback, fallback_reason, fallback_queried = query_next_maintain_wiki(server, now)
+        if fallback is not None:
+            return fallback, fallback_reason, True
+        if fallback_queried:
+            # Wiki 也查过且确实没有未来公告，才认定没有下一次维护
+            return None, f'{start} 的维护已经开始（备用源也没有未来公告）', True
+        return None, f'{start} 的维护已经开始，备用源查询失败：{fallback_reason}', False
 
     return start, f'下次维护 {start} 停服（{name}）', True
 
@@ -208,6 +374,31 @@ def _check_slot(now):
             if point <= now:
                 points.append(point)
     return max(points)
+
+
+def next_maintain_check_point(now):
+    """严格晚于 now 的下一个公告检查点。
+
+    调度器在 wait_until 长等待里不轮询任务；如果不提前在检查点醒来，公告
+    更新了也不会被发现（2026-12-16 实测：Research 02:30 被排到 15:29，
+    06:00 检查点没人查，Wiki 已发的 16 日公告一直没读到）。
+
+    Args:
+        now (datetime.datetime): 当前时间。
+
+    Returns:
+        datetime.datetime: 下一个检查点时间（00:05 / 06:00 / 18:00）。
+    """
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    points = []
+    for days in (0, 1):
+        base = today + timedelta(days=days)
+        for text in MAINTAIN_CHECK_POINTS:
+            hour, minute = (int(x) for x in text.split(':'))
+            point = base.replace(hour=hour, minute=minute)
+            if point > now:
+                points.append(point)
+    return min(points)
 
 
 def query_next_maintain_cached(server):

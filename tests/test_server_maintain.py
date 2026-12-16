@@ -5,11 +5,15 @@
 """
 
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from module import server_maintain
-from module.server_maintain import query_maintain_today, query_next_maintain
+from module.server_maintain import (
+    next_maintain_check_point, parse_wiki_maintain_starts,
+    query_maintain_today, query_next_maintain, query_next_maintain_wiki,
+    query_today_maintain_wiki,
+)
 
 # 用本机时区拼公告时区，保证断言里的 naive 时间与公告写的字面时间一致（CI 可能不在 UTC+8）
 _OFFSET_MINUTES = int(datetime.now().astimezone().utcoffset().total_seconds() // 60)
@@ -32,10 +36,16 @@ NIGHT = datetime(2026, 11, 4, 21, 10, 0)
 MORNING = datetime(2026, 11, 4, 8, 0, 0)
 
 
-def query(fn, payload, now, default=timedelta(hours=8), error=''):
+def query(fn, payload, now, default=timedelta(hours=8), error='',
+          wiki=(None, 'Wiki 备用源没有查到还没开始的下一次维护', True),
+          wiki_today=(None, 'Wiki 备用源没有查到今天的维护公告', True)):
     """顶掉网络与当前时间，只验证解析和日期判定。"""
     with patch.object(server_maintain, 'query_maintain_payload', autospec=True,
                       return_value=(payload, default, error)), \
+            patch.object(server_maintain, 'query_next_maintain_wiki', autospec=True,
+                         return_value=wiki), \
+            patch.object(server_maintain, 'query_today_maintain_wiki', autospec=True,
+                         return_value=wiki_today), \
             patch.object(server_maintain, 'current_time', autospec=True, return_value=now):
         return fn('cn')
 
@@ -78,6 +88,117 @@ class TestQueryNextMaintain(unittest.TestCase):
         self.assertIs(queried, False)
         self.assertIn('无法识别', reason)
 
+    def test_stale_past_announcement_falls_back_to_wiki(self):
+        """回归 2026-12-16：聚合接口返回已结束的上一期（12-10），Wiki 已有 12-16。
+
+        此时不能再把「维护已经开始」当成没有下一次维护，必须用备用源找到
+        真正还没开始的那一期返回，让科研能钳到维护前 1 小时。
+        """
+        now = datetime(2026, 12, 16, 2, 30)
+        future = datetime(2026, 12, 16, 10, 0)
+        start, reason, queried = query(
+            query_next_maintain, PAST, now,
+            wiki=(future, '备用源（Wiki 新闻公告）下次维护 2026-12-16 10:00', True))
+        self.assertIs(queried, True)
+        self.assertEqual(start, future)
+        self.assertIn('Wiki', reason)
+
+    def test_stale_announcement_and_wiki_failure_reports_not_queried(self):
+        """聚合接口过期、Wiki 又查不到：必须按查询失败处理，让检查点内重试。"""
+        start, reason, queried = query(
+            query_next_maintain, PAST, NIGHT,
+            wiki=(None, 'Wiki 备用源查询失败: timeout', False))
+        self.assertIsNone(start)
+        self.assertIs(queried, False)
+        self.assertIn('备用源', reason)
+
+    def test_stale_announcement_with_wiki_no_future_is_trusted(self):
+        """Wiki 也成功查过且确实没有未来公告，才当成没有下一次维护。"""
+        start, _, queried = query(
+            query_next_maintain, PAST, NIGHT,
+            wiki=(None, 'Wiki 备用源没有查到还没开始的下一次维护', True))
+        self.assertIsNone(start)
+        self.assertIs(queried, True)
+
+
+class TestWikiMaintainFallback(unittest.TestCase):
+    """解析 Wiki 新闻公告页里的「港区改建」标题，只取未来最近的一期。"""
+
+    HTML = '''
+    <a title="2026年12月16日10:00港区改建">16</a>
+    <a title="2026年12月10日10:00港区改建">10</a>
+    <a title="2026年12月3日10:00港区改建">3</a>
+    '''
+
+    @staticmethod
+    def _cn_local(value):
+        """把国服本地时间转成本机 naive 时间（与 query_next_maintain_wiki 同口径）。"""
+        return value.replace(
+            tzinfo=timezone(timedelta(hours=8))).astimezone().replace(tzinfo=None)
+
+    def test_parse_titles(self):
+        starts = parse_wiki_maintain_starts(self.HTML)
+        self.assertEqual(starts, [
+            datetime(2026, 12, 3, 10, 0),
+            datetime(2026, 12, 10, 10, 0),
+            datetime(2026, 12, 16, 10, 0),
+        ])
+
+    def test_parse_ignores_other_titles(self):
+        starts = parse_wiki_maintain_starts(
+            '<a title="2026年12月16日10:00维护公告">x</a>')
+        self.assertEqual(starts, [])
+
+    def test_future_nearest_is_selected(self):
+        now = datetime(2026, 12, 16, 2, 30)
+        with patch.object(server_maintain, 'current_time', autospec=True, return_value=now), \
+                patch.object(server_maintain.requests, 'get', autospec=True) as fake_get:
+            fake_get.return_value.json.return_value = {
+                'parse': {'text': self.HTML}}
+            start, reason, queried = query_next_maintain_wiki('cn', now)
+        self.assertIs(queried, True)
+        self.assertEqual(start, self._cn_local(datetime(2026, 12, 16, 10, 0)))
+        self.assertIn('Wiki', reason)
+
+    def test_no_future_returns_none(self):
+        now = datetime(2026, 12, 17, 0, 0)
+        with patch.object(server_maintain.requests, 'get', autospec=True) as fake_get:
+            fake_get.return_value.json.return_value = {
+                'parse': {'text': self.HTML}}
+            start, _, queried = query_next_maintain_wiki('cn', now)
+        self.assertIsNone(start)
+        self.assertIs(queried, True)
+
+    def test_request_failure_reports_not_queried(self):
+        with patch.object(server_maintain.requests, 'get', autospec=True,
+                          side_effect=TimeoutError('timeout')):
+            start, reason, queried = query_next_maintain_wiki(
+                'cn', datetime(2026, 12, 16, 2, 30))
+        self.assertIsNone(start)
+        self.assertIs(queried, False)
+        self.assertIn('timeout', reason)
+
+    def test_only_cn_server_supported(self):
+        start, reason, queried = query_next_maintain_wiki(
+            'en', datetime(2026, 12, 16, 2, 30))
+        self.assertIsNone(start)
+        self.assertIs(queried, False)
+        self.assertIn('国服', reason)
+
+
+class TestNextCheckPoint(unittest.TestCase):
+    """长等待期间必须提前在最接近的公告检查点醒来。"""
+
+    def test_next_point_after_now(self):
+        self.assertEqual(next_maintain_check_point(datetime(2026, 12, 16, 2, 30)),
+                         datetime(2026, 12, 16, 6, 0))
+        self.assertEqual(next_maintain_check_point(datetime(2026, 12, 16, 6, 0)),
+                         datetime(2026, 12, 16, 18, 0))
+        self.assertEqual(next_maintain_check_point(datetime(2026, 12, 16, 18, 0)),
+                         datetime(2026, 12, 17, 0, 5))
+        self.assertEqual(next_maintain_check_point(datetime(2026, 12, 16, 23, 59)),
+                         datetime(2026, 12, 17, 0, 5))
+
 
 class TestQueryMaintainToday(unittest.TestCase):
     """原有「只认今天」语义不变（维护当天作战委托在用）。"""
@@ -99,6 +220,25 @@ class TestQueryMaintainToday(unittest.TestCase):
         self.assertIsNone(start)
         self.assertIs(queried, True)
         self.assertIn('不是今天', reason)
+
+    def test_stale_past_announcement_falls_back_to_wiki_today(self):
+        """回归 2026-12-16：聚合接口返回 12-10 旧公告，Wiki 已有 12-16 公告。"""
+        now = datetime(2026, 12, 16, 2, 30)
+        future = datetime(2026, 12, 16, 10, 0)
+        start, reason, queried = query(
+            query_maintain_today, PAST, now,
+            wiki_today=(future, '备用源（Wiki 新闻公告）今天 2026-12-16 10:00 停服维护', True))
+        self.assertEqual(start, future)
+        self.assertIs(queried, True)
+        self.assertIn('Wiki', reason)
+
+    def test_stale_announcement_and_wiki_failure_reports_not_queried(self):
+        start, reason, queried = query(
+            query_maintain_today, PAST, NIGHT,
+            wiki_today=(None, 'Wiki 备用源查询失败: timeout', False))
+        self.assertIsNone(start)
+        self.assertIs(queried, False)
+        self.assertIn('备用源', reason)
 
 class TestCheckSlot(unittest.TestCase):
     """公告只在这三个检查点查：00:05 / 06:00 / 18:00。"""

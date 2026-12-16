@@ -2134,6 +2134,8 @@ class AzurLaneAutoScript:
         阻塞等待直到指定时间到达。
 
         等待期间每 5 秒检查一次配置文件变更和停止事件。
+        若开启了「维护当天科研」，跨过一个维护公告检查点（00:05 / 06:00 / 18:00）
+        时会先查一次公告，科研排程需要钳制时返回 False，让上层重新选任务。
 
         Args:
             future (datetime): 目标等待时间。
@@ -2143,9 +2145,32 @@ class AzurLaneAutoScript:
         """
         future = future + timedelta(seconds=1)
         self.config.start_watching()
+        from module.server_maintain import (
+            MAINTAIN_FAILED_RETRY_MINUTES, next_maintain_check_point,
+        )
+
+        def next_wake(now):
+            """下一次主动查公告的时间：下一个检查点，或失败重试时间。"""
+            if not self._research_maintain_enabled():
+                return None
+            return min(
+                next_maintain_check_point(now),
+                now + timedelta(minutes=MAINTAIN_FAILED_RETRY_MINUTES),
+            )
+
+        wake_at = next_wake(current_time())
         while 1:
             if current_time() > future:
                 return True
+            if wake_at is not None and current_time() >= wake_at:
+                # 长等待期间没人进 get_next_task，到检查点/重试时间就主动查一次公告。
+                # query_next_maintain_cached 命中缓存时是纯内存操作，30 分钟一次的
+                # 空查开销可以忽略；真正联网只在检查点或失败重试时发生。
+                if self._clamp_research_maintain():
+                    logger.info(f'[维护公告] 检查点 {wake_at:%m-%d %H:%M} 重新查询后'
+                                '科研排程提前，结束当前等待')
+                    return False
+                wake_at = next_wake(current_time())
             if self.stop_event is not None:
                 if self.stop_event.is_set():
                     logger.info('[Alas] 检测到更新事件')
@@ -2157,34 +2182,56 @@ class AzurLaneAutoScript:
             if self.config.should_reload():
                 return False
 
-    def _clamp_research_maintain(self, task):
+    def _research_maintain_enabled(self):
+        """科研批量模式 + 维护当天科研 是否同时开启。
+
+        用配置字典直接读，而不是 `self.config.Research_BatchMode`：调度器
+        选中的任务不是 Research 时，bind() 不会绑定 Research 的属性，读到
+        的只是类默认值 False。
+        """
+        return bool(deep_get(self.config.data, 'Research.Research.BatchMode', False)) \
+            and bool(deep_get(self.config.data, 'Research.Research.MaintainFill', False))
+
+    def _clamp_research_maintain(self, task=None):
         """科研排程跨过下一次维护时，拉回维护前 1 小时强制运行一次。
 
         公告按固定检查点（00:05 / 06:00 / 18:00）查询，其余时间读缓存，
         所以这里通常只是一次内存查表，不会拖慢任务切换。
 
+        看的是「Research.Scheduler.NextRun」而不是当前选中的任务：科研
+        批量模式一次排 12~16 小时，期间选中的都是别的任务。旧实现只在
+        task.command == 'Research' 时检查，2026-12-16 实测 Research 02:30
+        被排到 15:29 后，06:00 检查点更新了公告也没人再查。
+
         Args:
-            task (Function): 本轮调度选中的任务。
+            task (Function | None): 本轮调度选中的任务；None 表示在 wait_until
+                检查点直接查 Research 的排程。
 
         Returns:
             bool: True 表示已改写 NextRun，调用方应重新选任务。
         """
-        if task.command != 'Research':
+        if not self._research_maintain_enabled():
             return False
-        if not (self.config.Research_BatchMode and self.config.Research_MaintainFill):
+        if task is not None and task.command == 'Research':
+            research_next_run = task.next_run
+        else:
+            research_next_run = self.config.cross_get(
+                keys='Research.Scheduler.NextRun', default=None
+            )
+        if not isinstance(research_next_run, datetime):
             return False
 
         from module.research.research import maintain_clamp_target
         from module.server_maintain import query_next_maintain_cached
 
         maintain, _, _ = query_next_maintain_cached(self.config.SERVER)
-        target = maintain_clamp_target(task.next_run, maintain, current_time())
+        target = maintain_clamp_target(research_next_run, maintain, current_time())
         if target is None:
             return False
 
-        logger.info(f'[科研-维护] NextRun {task.next_run} 跨过维护 {maintain}，'
+        logger.info(f'[科研-维护] NextRun {research_next_run} 跨过维护 {maintain}，'
                     f'钳到强制运行点 {target}')
-        self.config.task_delay(target=target)
+        self.config.task_delay(target=target, task='Research')
         return True
 
     def get_next_task(self):
