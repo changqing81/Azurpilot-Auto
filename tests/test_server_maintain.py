@@ -150,14 +150,17 @@ class TestWikiMaintainFallback(unittest.TestCase):
         self.assertEqual(starts, [])
 
     def test_future_nearest_is_selected(self):
-        now = datetime(2026, 12, 16, 2, 30)
+        # 期望值按本机时区换算，now 也从它推出来：CI 跑在 UTC、本机在
+        # UTC+8，写死本地 naive 时间会让国服 10:00 在 UTC 机器上已经过去
+        expected = self._cn_local(datetime(2026, 12, 16, 10, 0))
+        now = expected - timedelta(minutes=30)
         with patch.object(server_maintain, 'current_time', autospec=True, return_value=now), \
                 patch.object(server_maintain.requests, 'get', autospec=True) as fake_get:
             fake_get.return_value.json.return_value = {
                 'parse': {'text': self.HTML}}
             start, reason, queried = query_next_maintain_wiki('cn', now)
         self.assertIs(queried, True)
-        self.assertEqual(start, self._cn_local(datetime(2026, 12, 16, 10, 0)))
+        self.assertEqual(start, expected)
         self.assertIn('Wiki', reason)
 
     def test_no_future_returns_none(self):
