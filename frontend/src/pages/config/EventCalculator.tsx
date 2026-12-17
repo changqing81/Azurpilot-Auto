@@ -211,6 +211,25 @@ export function EventCalculator({ name }: { name: string }) {
   return (
     <div className="ec-root">
 
+      {/* 数据来源 / 更新时间 / 拉取失败原因：2026-12-17 事故——页面只显示活动名，
+          实际是 11-25 的旧缓存（系统代理导致 Wiki 拉取失败），用户以为没更新。 */}
+      <div className="ec-status">
+        {data.from_cache ? (
+          <span className={'ec-chip ec-source' + (data.error ? ' cache' : '')}>
+            来源：缓存{data.updated_at ? ` · 更新于 ${data.updated_at}` : ''}
+          </span>
+        ) : (
+          <span className="ec-chip ec-source">
+            来源：Wiki{data.updated_at ? ` · 更新于 ${data.updated_at}` : ''}
+          </span>
+        )}
+        {data.error && (
+          <span className="ec-warn ec-status-error" title={data.error}>
+            {data.error}
+          </span>
+        )}
+      </div>
+
       {/* KPI 顶栏 5 格 */}
       <div className="ec-kpis">
         <div className="ec-kpi hi">

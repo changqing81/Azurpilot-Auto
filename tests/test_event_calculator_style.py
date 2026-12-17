@@ -20,10 +20,15 @@ pywebio/html/css/markdown.min.css（GitHub 风格）的这几条规则：
 
 import re
 import unittest
+from pathlib import Path
 
 from module.webui.event_calculator import build_event_calculator_html
 
 SCOPE_ID = "event_calculator_alas"
+FRONTEND_CALCULATOR = (
+    Path(__file__).resolve().parent.parent
+    / "frontend" / "src" / "pages" / "config" / "EventCalculator.tsx"
+)
 
 
 def _css_blocks(html: str):
@@ -78,6 +83,36 @@ class TestEventCalculatorTableStyle(unittest.TestCase):
         decl = _declarations(self.blocks, f"#{SCOPE_ID} th,\n#{SCOPE_ID} td")
         self.assertIn("border", decl)
         self.assertNotIn("#dfe2e5", decl["border"])
+
+
+class TestEventCalculatorSourceNotice(unittest.TestCase):
+    """新 UI 必须让人一眼分清「数据来自 Wiki」还是「退回缓存」，
+    以及看到缓存数据是什么时候的。2026-12-17 事故：页面只显示活动名，
+    实际是 11-25 的旧缓存，用户以为计算器没更新。"""
+
+    def setUp(self):
+        self.assertTrue(FRONTEND_CALCULATOR.is_file(), FRONTEND_CALCULATOR)
+        source = FRONTEND_CALCULATOR.read_text(encoding="utf-8")
+        # 去掉注释，避免注释里的示例文案误导断言
+        self.code = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
+        self.code = "\n".join(
+            line for line in self.code.splitlines() if not line.lstrip().startswith("//")
+        )
+
+    def test_renders_from_cache_badge(self):
+        """页面要明确标出「来源：缓存 / 来源：Wiki」以及更新时间。"""
+        self.assertIn("data.from_cache", self.code)
+        self.assertIn("缓存", self.code)
+
+    def test_renders_updated_at(self):
+        self.assertIn("data.updated_at", self.code)
+
+    def test_renders_fetch_error(self):
+        """后端带回 error（如 Wiki 拉取失败）时必须显示出来，不能静默吞掉。"""
+        self.assertIn("data.error", self.code)
+
+    def test_source_notice_uses_ec_chip_class(self):
+        self.assertIn("ec-status", self.code)
 
 
 if __name__ == "__main__":

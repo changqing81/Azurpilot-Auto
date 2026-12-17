@@ -293,36 +293,61 @@ def _fetch_wiki_text() -> Tuple[str, str]:
     依次尝试 `action=raw` 与 `api.php`：前者走 CDN 裸取、偶发被风控拦成非标准状态码
     （实测 567），后者是标准 API，通常可用。两个源都失败才抛错。
 
+    使用独立 Session 且 `trust_env=False`：系统代理（Steam++/SteamTools 等）会
+    用自签证书解密 HTTPS，requests 校验证书失败 → 永远拉不到 Wiki 新数据、只剩旧缓存。
+    Wiki 是公开只读页面，直连即可。
+
     Raises:
         RuntimeError: 附上每个源的失败原因，便于用户判断是网络还是站点风控。
     """
     errors = []
-    for url, from_api in ((WIKI_RAW_URL, False), (WIKI_API_URL, True)):
-        try:
-            response = requests.get(url, timeout=10, headers=WIKI_REQUEST_HEADERS)
-            response.raise_for_status()
-            if from_api:
-                payload = response.json()
-                text = (payload.get("parse") or {}).get("wikitext") or ""
-            else:
-                text = response.text
-            if text.strip():
-                return text, url
-            errors.append(f"{'api.php' if from_api else 'action=raw'} 返回内容为空")
-        except requests.HTTPError as e:
-            code = e.response.status_code if e.response is not None else "?"
-            errors.append(f"{'api.php' if from_api else 'action=raw'} 返回 HTTP {code}")
-        except Exception as e:
-            errors.append(f"{'api.php' if from_api else 'action=raw'} {type(e).__name__}")
+    session = requests.Session()
+    session.trust_env = False
+    try:
+        for url, from_api in ((WIKI_RAW_URL, False), (WIKI_API_URL, True)):
+            try:
+                response = session.get(url, timeout=10, headers=WIKI_REQUEST_HEADERS)
+                response.raise_for_status()
+                if from_api:
+                    payload = response.json()
+                    text = (payload.get("parse") or {}).get("wikitext") or ""
+                else:
+                    text = response.text
+                if text.strip():
+                    return text, url
+                errors.append(f"{'api.php' if from_api else 'action=raw'} 返回内容为空")
+            except requests.HTTPError as e:
+                code = e.response.status_code if e.response is not None else "?"
+                errors.append(f"{'api.php' if from_api else 'action=raw'} 返回 HTTP {code}")
+            except Exception as e:
+                errors.append(f"{'api.php' if from_api else 'action=raw'} {type(e).__name__}")
+    finally:
+        session.close()
 
     raise RuntimeError("Wiki 请求失败（" + "；".join(errors) + "），稍后重试即可")
+
+
+def _cache_expired(cache: Dict[str, Any]) -> bool:
+    """缓存里的活动是否已经结束（按 end_date 判断）。
+
+    活动结束后 Wiki 页面会被换成新一期；旧缓存就不该再当当前活动展示。
+    没有 end_date 或格式不认识时按未过期处理，保持原有行为。
+    """
+    raw = str(cache.get("end_date") or "").strip().replace("/", "-")
+    if not raw:
+        return False
+    try:
+        end = datetime.strptime(raw[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    return end < datetime.now().date()
 
 
 def load_event_calculator(force_refresh: bool = False) -> Dict[str, Any]:
     """读取 Wiki 活动计算器数据，失败时回退到缓存。"""
     cache = _read_cache()
     cache_valid = cache.get("cache_version") == CACHE_VERSION
-    if cache and cache_valid and not force_refresh:
+    if cache and cache_valid and not force_refresh and not _cache_expired(cache):
         return {**cache, "from_cache": True}
 
     # 冷却期内不再打网络：连点「重新拉取」只会让风控把 IP 关得更久

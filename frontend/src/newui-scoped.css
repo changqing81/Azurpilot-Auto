@@ -1744,6 +1744,27 @@ html[data-alas-theme="dark"] #root .ec-page-wrap .ec-qty {
 }
 
 /* ④ 工具栏 */
+#root .ec-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+#root .ec-status .ec-warn {
+  margin-top: 0;
+}
+#root .ec-chip.ec-source.cache {
+  border-color: rgba(245, 158, 11, .55);
+  background: rgba(245, 158, 11, .1);
+  color: #92400e;
+}
+html[data-alas-theme="dark"] #root .ec-chip.ec-source.cache,
+html[data-alas-theme="dark_advanced_material"] #root .ec-chip.ec-source.cache {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, .45);
+  background: rgba(245, 158, 11, .14);
+}
 #root .ec-toolbar {
   display: flex;
   flex-wrap: wrap;
